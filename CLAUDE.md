@@ -132,4 +132,3 @@ git checkout -b docs/{name}                     # 문서만 바꿀 때
 
 - 커밋 메시지는 한국어, `[#이슈] type: 설명` 형식 (이슈가 없으면 `type: 설명`)
 - PR 생성 후 merge (직접 push 금지). hotfix도 `fix/` 브랜치 → PR → merge
-- 기능 문서(PRD·구현·TODO)는 `docs/`에 두고 끝나면 `docs/done/`으로 옮긴다
