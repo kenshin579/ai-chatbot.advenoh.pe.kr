@@ -1,9 +1,11 @@
 import asyncio
+import subprocess
 import time
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.documents import Document
 
 from app.api import routes
 from app.api.routes import get_vector_store_manager, verify_index_token
@@ -61,10 +63,7 @@ class _SlowManager:
     def __init__(self, block_seconds: float):
         self.block_seconds = block_seconds
 
-    def delete_collection(self, blog_id):
-        time.sleep(self.block_seconds)
-
-    def index_documents(self, blog_id, documents):
+    def replace_documents(self, blog_id, documents):
         time.sleep(self.block_seconds)
         return len(documents)
 
@@ -76,7 +75,7 @@ class TestIndexDoesNotBlockEventLoop:
         block = 1.0
 
         async def fake_load(_url, _token=""):
-            return []
+            return [Document(page_content="명언")]
 
         monkeypatch.setattr(routes, "load_inspireme_documents", fake_load)
         app.dependency_overrides[get_vector_store_manager] = lambda: _SlowManager(block)
@@ -100,4 +99,78 @@ class TestIndexDoesNotBlockEventLoop:
         assert health.status_code == 200
         assert elapsed < block / 2
         assert resp.status_code == 200
-        assert resp.json()["indexed_chunks"] == 0
+        assert resp.json()["indexed_chunks"] == 1
+
+
+class _RecordingManager:
+    """호출을 기록하는 VectorStoreManager 대역. 다른 메서드를 부르면 AttributeError 가 난다."""
+
+    def __init__(self, error: Exception | None = None):
+        self.error = error
+        self.replaced = []
+
+    def replace_documents(self, blog_id, documents):
+        if self.error:
+            raise self.error
+        self.replaced.append((blog_id, [d.page_content for d in documents]))
+        return len(documents)
+
+
+class TestIndexKeepsDataOnFailure:
+    """재인덱싱이 실패하면 기존 컬렉션을 건드리지 않고 5xx 로 끝난다 (#53)."""
+
+    @pytest.fixture
+    def index(self):
+        """가짜 매니저로 POST /index/{blog_id} 를 부른다."""
+
+        def call(manager, blog_id):
+            app.dependency_overrides[get_vector_store_manager] = lambda: manager
+            app.dependency_overrides[verify_index_token] = lambda: "token"
+            return TestClient(app, raise_server_exceptions=False).post(f"/index/{blog_id}")
+
+        yield call
+        app.dependency_overrides.clear()
+
+    @pytest.mark.parametrize("blog_id", ["blog-v2", "investment"])
+    def test_blog_documents_are_replaced(self, monkeypatch, index, blog_id):
+        monkeypatch.setattr(routes.subprocess, "run", lambda *_a, **_kw: None)
+        monkeypatch.setattr(
+            routes, "load_blog_documents", lambda _dir, _id: [Document(page_content="새 글")]
+        )
+        manager = _RecordingManager()
+
+        resp = index(manager, blog_id)
+
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok", "blog_id": blog_id, "indexed_chunks": 1}
+        assert manager.replaced == [(blog_id, ["새 글"])]
+
+    def test_clone_failure(self, monkeypatch, index):
+        def fail(*_args, **_kwargs):
+            raise subprocess.CalledProcessError(128, "git clone")
+
+        monkeypatch.setattr(routes.subprocess, "run", fail)
+        manager = _RecordingManager()
+
+        assert index(manager, "blog-v2").status_code == 500
+        assert manager.replaced == []
+
+    def test_inspireme_api_failure(self, monkeypatch, index):
+        async def fail(_url, _token=""):
+            raise httpx.ConnectError("down")
+
+        monkeypatch.setattr(routes, "load_inspireme_documents", fail)
+        manager = _RecordingManager()
+
+        assert index(manager, "inspireme").status_code == 500
+        assert manager.replaced == []
+
+    def test_embedding_failure(self, monkeypatch, index):
+        async def fake_load(_url, _token=""):
+            return [Document(page_content="명언")]
+
+        monkeypatch.setattr(routes, "load_inspireme_documents", fake_load)
+
+        resp = index(_RecordingManager(error=RuntimeError("429")), "inspireme")
+
+        assert resp.status_code == 500
