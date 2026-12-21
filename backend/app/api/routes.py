@@ -150,15 +150,13 @@ async def reindex(
             status_code=400, detail=f"No repository for: {blog_id}"
         )
 
-    # 컬렉션 삭제·git clone·임베딩 적재는 전부 동기 호출이라 수십 초~분 단위로 걸린다.
+    # git clone·임베딩 적재·컬렉션 교체는 전부 동기 호출이라 수십 초~분 단위로 걸린다.
     # 이벤트 루프에서 직접 돌리면 그동안 /health 도 응답하지 못해 liveness 에 재시작된다(#42).
-    await run_in_threadpool(manager.delete_collection, blog_id)
-
     if blog_id == "inspireme":
         documents = await load_inspireme_documents(
             settings.inspireme_api_url, settings.inspireme_internal_token
         )
-        indexed = await run_in_threadpool(manager.index_documents, blog_id, documents)
+        indexed = await run_in_threadpool(manager.replace_documents, blog_id, documents)
     else:
         indexed = await run_in_threadpool(_index_blog_repo, blog_id, settings, manager)
 
@@ -180,7 +178,7 @@ def _index_blog_repo(
 
         documents = load_blog_documents(contents_dir, blog_id)
         chunks = split_documents(documents, settings.chunk_size, settings.chunk_overlap)
-        return manager.index_documents(blog_id, chunks)
+        return manager.replace_documents(blog_id, chunks)
     finally:
         shutil.rmtree(clone_dir, ignore_errors=True)
 

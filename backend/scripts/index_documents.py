@@ -44,7 +44,7 @@ def main():
     parser.add_argument(
         "--reindex",
         action="store_true",
-        help="기존 Collection 삭제 후 재인덱싱",
+        help="기존 Collection을 새 문서로 교체 (실패하면 기존 문서 유지)",
     )
     args = parser.parse_args()
 
@@ -63,12 +63,11 @@ def main():
     embeddings = create_embeddings(settings.embedding_model)
     manager = VectorStoreManager(settings.chroma_host, settings.chroma_port, embeddings)
 
+    logger.info("[4/4] 인덱싱 시작", extra={"blog_id": args.blog_id, "reindex": args.reindex})
     if args.reindex:
-        logger.info("기존 Collection 삭제", extra={"blog_id": args.blog_id})
-        manager.delete_collection(args.blog_id)
-
-    logger.info("[4/4] 인덱싱 시작", extra={"blog_id": args.blog_id})
-    indexed = manager.index_documents(args.blog_id, chunks)
+        indexed = manager.replace_documents(args.blog_id, chunks)
+    else:
+        indexed = manager.index_documents(args.blog_id, chunks)
     logger.info("인덱싱 완료", extra={"blog_id": args.blog_id, "indexed_chunks": indexed})
 
 

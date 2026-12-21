@@ -90,7 +90,9 @@ make docker-push fe|be|all    # arm64 이미지만 빌드·푸시 (최신 태그
 
 #### 재인덱싱 (`POST /index/{blog_id}`)
 - blog-v2·investment는 `routes.py`의 `BLOG_REPOS` 저장소를 임시 디렉터리에 `git clone --depth 1` 해서 `contents/`를 읽는다. inspireme는 `inspireme_loader`로 API를 읽는다.
-- 컬렉션 삭제·clone·임베딩 적재는 동기 호출이라 `run_in_threadpool`로 돌린다. 이벤트 루프에서 직접 돌리면 `/health`가 막혀 liveness에 재시작된다(#42).
+- 새 문서를 임시 컬렉션 `<blog_id>-next`에 모두 적재한 뒤, 기존 컬렉션을 지우고 임시 컬렉션의 이름을 `blog_id`로 바꾼다(`VectorStoreManager.replace_documents`). 문서 읽기나 임베딩이 실패하거나 읽은 문서가 0건이면 기존 컬렉션이 그대로 남고 요청은 5xx로 끝난다. 실패하면 임시 컬렉션을 지우고, 그래도 남은 것은 다음 실행이 시작할 때 지운다. 기존 컬렉션을 지운 뒤 이름 바꾸기만 실패했으면 새 문서는 `<blog_id>-next`에 남아 있다.
+- `scripts/index_documents.py --reindex`도 같은 방식이다. `--reindex` 없이 돌리면 기존 컬렉션에 더한다.
+- clone·임베딩 적재·컬렉션 교체는 동기 호출이라 `run_in_threadpool`로 돌린다. 이벤트 루프에서 직접 돌리면 `/health`가 막혀 liveness에 재시작된다(#42).
 - 적재는 500개 배치로 나눈다. 한 번에 넣으면 ChromaDB가 OOMKilled 된다(#46).
 - 운영에서는 `charts` 저장소의 `charts/cronjob/ai-chatbot-reindex` CronJob이 매주 일요일 03:00(KST)에 세 컬렉션을 차례로 호출한다. `backend/scripts/cron_reindex.sh`는 수동 테스트용이다.
 - 컬렉션을 추가하려면 `config.py`의 `blog_collections`, `routes.py`의 `BLOG_REPOS`(블로그라면), 프런트 `Header.tsx`·`sampleQuestions.ts`, charts CronJob의 `blogIds`를 함께 고친다.
