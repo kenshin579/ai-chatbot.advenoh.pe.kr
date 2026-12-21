@@ -20,8 +20,10 @@ help:
 	@echo "  install        의존성 설치"
 	@echo ""
 	@echo "릴리스:"
-	@echo "  make tag patch|minor|major   버전 태그 생성"
-	@echo "  make docker-push fe|be|all   Docker 이미지 푸시"
+	@echo "  make tag patch|minor|major   태그 + GitHub Release 생성 후 이미지 빌드·푸시"
+	@echo "  make docker-push fe|be|all   최신 태그로 이미지 빌드·푸시 (GitHub Actions 에서 빌드)"
+	@echo "    LOCAL=true                 이 맥에서 빌드 (GitHub 장애 때)"
+	@echo "    DRY_RUN=true               tag·docker-push 를 실행하지 않고 확인만"
 
 # ========================================
 # 개발 서버 실행

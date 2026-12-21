@@ -1,0 +1,54 @@
+name: 이미지 빌드
+run-name: 이미지 빌드 ${{ inputs.version }} (${{ inputs.target }}, ${{ inputs.runner }})
+
+# 보통은 make docker-push (make tag 가 이어서 부른다)가 실행한다. 직접 실행 예:
+#   gh workflow run build-image.yml --ref vX.Y.Z -f version=X.Y.Z -f target=be
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '이미지 버전. X.Y.Z 는 X.Y·latest 도 갱신하고, X.Y.Z-rc.N 은 그 태그만 올린다'
+        type: string
+        required: true
+      target:
+        description: '빌드할 이미지'
+        type: choice
+        options: [all, be, fe]
+        default: all
+      runner:
+        description: '빌드할 러너 라벨'
+        type: string
+        default: ubuntu-24.04-arm
+
+permissions:
+  contents: read
+
+jobs:
+  be:
+    if: inputs.target == 'all' || inputs.target == 'be'
+    uses: kenshin579/actions/.github/workflows/docker-publish.yml@main
+    with:
+      image_name: ai-chatbot-be
+      version: ${{ inputs.version }}
+      context: ./backend
+      platforms: linux/arm64
+      runner: ${{ inputs.runner }}
+      build_args: |
+        VERSION=${{ inputs.version }}
+        COMMIT=${{ github.sha }}
+    secrets:
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+
+  fe:
+    if: inputs.target == 'all' || inputs.target == 'fe'
+    uses: kenshin579/actions/.github/workflows/docker-publish.yml@main
+    with:
+      image_name: ai-chatbot-fe
+      version: ${{ inputs.version }}
+      context: ./frontend
+      platforms: linux/arm64
+      runner: ${{ inputs.runner }}
+    secrets:
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
