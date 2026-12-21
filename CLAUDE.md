@@ -47,8 +47,9 @@ make index-invest    # investment
 cd backend && uv run python scripts/evaluate.py --blog-id blog-v2 --output result.json
 
 # 릴리스 (원격에 영향을 주므로 사람이 실행)
-make tag patch|minor|major    # 태그 push + GitHub Release 생성 + 로컬에서 arm64 이미지 fe/be 빌드·푸시
+make tag patch|minor|major    # 태그 push + GitHub Release 생성 + arm64 이미지 fe/be 빌드·푸시
 make docker-push fe|be|all    # arm64 이미지만 빌드·푸시 (최신 태그 버전으로)
+# 둘 다 DRY_RUN=true 를 붙이면 확인만 한다. LOCAL=true 면 이 맥에서 빌드한다(GitHub 장애 때)
 ```
 
 로컬 실행에는 ChromaDB 서버(`localhost:8000`)가 필요하다. Makefile에 띄우는 타깃은 없다. MySQL은 선택이다. `MYSQL_PASSWORD`가 비어 있으면 DB 연결을 건너뛰고, 쿼리 로그·피드백은 저장하지 않으며 `/admin/stats`는 빈 값을 돌려준다.
@@ -119,7 +120,7 @@ make docker-push fe|be|all    # arm64 이미지만 빌드·푸시 (최신 태그
 - 이미지: `kenshin579/ai-chatbot-be`, `kenshin579/ai-chatbot-fe` (Docker Hub)
 - 운영 배포는 `charts` 저장소에서 `charts/ai-chatbot-{be,fe}/values.yaml`의 `name_tag`를 올리고 `release` 브랜치에 반영하면 ArgoCD가 sync한다. ChromaDB도 같은 클러스터의 `charts/chromadb`로 뜬다.
 - 시크릿(OpenAI·LangSmith 키, 인덱싱 토큰, inspireme 내부 토큰, MySQL 계정)은 charts의 Sealed Secret(`ai-chatbot-be-sealed`)에 있다. 평문을 이 저장소에 남기지 않는다.
-- `.github/workflows/release.yml`은 수동 실행(workflow_dispatch) 전용 워크플로로 amd64·arm64 멀티 플랫폼 이미지를 만든다. `make tag`가 이 워크플로를 트리거하지는 않는다.
+- 이미지는 GitHub Actions(`.github/workflows/build-image.yml`, arm64 러너)가 **태그에 들어 있는 코드**로 빌드하고, `make docker-push`(`make tag`가 이어서 부른다)는 빌드를 요청한 뒤 끝날 때까지 기다린다. 작업 폴더의 변경은 이미지에 들어가지 않는다. 빌드만 실패했으면 태그를 새로 만들지 말고 `gh run rerun <id> --failed`로 다시 돌린다. 공개 저장소라 Actions 사용량이 무료여서 다른 앱처럼 사용액을 보고 이 맥으로 넘기지 않는다. 워크플로가 생기기 전의 태그(v0.8.6 이하)는 `LOCAL=true`로만 빌드할 수 있다.
 
 ## Git Workflow
 
