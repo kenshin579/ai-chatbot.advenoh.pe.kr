@@ -1,0 +1,27 @@
+name: PR Test
+
+# PR 에서 바뀐 쪽(백엔드·프런트)의 단위 테스트와 타입 검사를 돌리고 결과를 PR 코멘트 하나로 남긴다.
+# 무엇을 돌리는지는 kenshin579/actions 의 README(PR Test 절)에 있다.
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/pr-test.yml'
+
+# 공용 워크플로도 concurrency 를 쓴다. 그룹 이름이 같으면 서로 막으므로 다른 이름을 쓴다.
+concurrency:
+  group: pr-test-caller-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  test:
+    uses: kenshin579/actions/.github/workflows/pr-test.yml@main
+    with:
+      backend: python
+      frontend: npm
+      node_version: '20'
