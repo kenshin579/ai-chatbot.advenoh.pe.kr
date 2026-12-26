@@ -52,6 +52,8 @@ make docker-push fe|be|all    # arm64 이미지만 빌드·푸시 (최신 태그
 # 둘 다 DRY_RUN=true 를 붙이면 확인만 한다. LOCAL=true 면 이 맥에서 빌드한다(GitHub 장애 때)
 ```
 
+PR 을 열면 Actions 가 단위 테스트·타입 검사를 돌려 코멘트로 남긴다(통합 테스트는 로컬에서). 바뀐 쪽(백엔드·프런트)만 돌고, 호출 파일은 `.github/workflows/pr-test.yml`이다.
+
 로컬 실행에는 ChromaDB 서버(`localhost:8000`)가 필요하다. Makefile에 띄우는 타깃은 없다. MySQL은 선택이다. `MYSQL_PASSWORD`가 비어 있으면 DB 연결을 건너뛰고, 쿼리 로그·피드백은 저장하지 않으며 `/admin/stats`는 빈 값을 돌려준다.
 
 ## Architecture
