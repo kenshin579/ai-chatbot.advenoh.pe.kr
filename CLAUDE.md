@@ -70,7 +70,7 @@ PR 을 열면 Actions 가 단위 테스트·타입 검사를 돌려 코멘트로
 
 ### Backend (`backend/`)
 - **FastAPI** + **LangChain** + **ChromaDB** + **OpenAI**, SQLAlchemy async + aiomysql (MySQL)
-- Package manager: **uv**, Python 3.12+
+- Package manager: **uv**, Python 3.12+. 로컬과 PR 검사는 `backend/.python-version`(운영 이미지와 같은 3.12)을 따른다. chromadb가 Python 3.14에서 import 되지 않는다.
 
 #### API Endpoints (`app/api/routes.py`)
 - `POST /chat` — `question` + `blog_id` + `chat_history` + `language` → 답변 + 출처 + `message_id`. 쿼리 로그를 `query_logs`에 남긴다.
