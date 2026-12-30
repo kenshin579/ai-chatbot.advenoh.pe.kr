@@ -82,6 +82,7 @@ PR 을 열면 Actions 가 단위 테스트·타입 검사를 돌려 코멘트로
 
 #### RAG Pipeline (`app/rag/`)
 1. `document_loader.py` — Markdown 파일 로드, YAML frontmatter 파싱
+   - 본문을 HTML로 쓴 글(`index.md`에 `<!-- blog html -->`가 있고 같은 폴더에 `blog.html`이 있는 글)은 `blog_html.py`가 `blog.html`을 마크다운 모양의 글자로 바꿔 마커 자리에 넣는다. 표나 설명을 스크립트가 그리는 글이 많아 `<script>` 안의 한글 문자열도 읽는다
 2. `inspireme_loader.py` — inspireme-be의 `/api/quotes`, `/api/authors`(ko/en)를 페이지 단위로 읽어 Document로 만든다
 3. `chunker.py` — RecursiveCharacterTextSplitter (Markdown 구분자 기반)
 4. `embedder.py` — OpenAI `text-embedding-3-small`

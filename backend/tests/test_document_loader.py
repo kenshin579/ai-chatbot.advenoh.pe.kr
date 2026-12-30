@@ -78,3 +78,24 @@ class TestLoadBlogDocuments:
 
             docs = load_blog_documents(tmpdir, "blog-v2")
             assert len(docs) == 3
+
+    def test_load_blog_html_body(self, tmp_path):
+        post_dir = tmp_path / "etc" / "html-post"
+        post_dir.mkdir(parents=True)
+        (post_dir / "index.md").write_text('---\ntitle: "HTML 글"\n---\n\n<!-- blog html -->\n', encoding="utf-8")
+        (post_dir / "blog.html").write_text(
+            "<html><head></head><body><h2>금리</h2><p>돈의 값이다.</p></body></html>", encoding="utf-8"
+        )
+
+        [doc] = load_blog_documents(str(tmp_path), "investment")
+        assert doc.page_content == "## 금리\n\n돈의 값이다."
+        assert doc.metadata["title"] == "HTML 글"
+
+    def test_blog_html_without_marker_is_ignored(self, tmp_path):
+        post_dir = tmp_path / "etc" / "post"
+        post_dir.mkdir(parents=True)
+        (post_dir / "index.md").write_text("---\ntitle: 글\n---\n\n본문", encoding="utf-8")
+        (post_dir / "blog.html").write_text("<body><p>화면에 없는 글</p></body>", encoding="utf-8")
+
+        [doc] = load_blog_documents(str(tmp_path), "investment")
+        assert doc.page_content.strip() == "본문"
