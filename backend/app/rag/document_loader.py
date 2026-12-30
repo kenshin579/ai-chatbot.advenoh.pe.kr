@@ -5,6 +5,8 @@ from pathlib import Path
 import yaml
 from langchain_core.documents import Document
 
+from app.rag.blog_html import BLOG_HTML_FILE, has_blog_html_marker, insert_blog_html
+
 logger = logging.getLogger(__name__)
 
 
@@ -44,7 +46,10 @@ def build_post_url(relative_path: str, blog_id: str) -> str:
 
 
 def load_blog_documents(contents_dir: str, blog_id: str) -> list[Document]:
-    """블로그 Markdown 파일을 로드하고 frontmatter를 metadata로 파싱한다."""
+    """블로그 Markdown 파일을 로드하고 frontmatter를 metadata로 파싱한다.
+
+    본문을 HTML로 쓴 글은 같은 폴더의 blog.html을 마커 자리에 넣어 읽는다.
+    """
     contents_path = Path(contents_dir)
     if not contents_path.exists():
         raise FileNotFoundError(f"Contents directory not found: {contents_dir}")
@@ -54,6 +59,9 @@ def load_blog_documents(contents_dir: str, blog_id: str) -> list[Document]:
         try:
             content = md_file.read_text(encoding="utf-8")
             metadata, body = parse_frontmatter(content)
+            blog_html_file = md_file.with_name(BLOG_HTML_FILE)
+            if has_blog_html_marker(body) and blog_html_file.exists():
+                body = insert_blog_html(body, blog_html_file.read_text(encoding="utf-8"))
         except Exception as e:
             logger.warning("문서 로드 실패", extra={"file": str(md_file), "error": str(e)})
             continue
