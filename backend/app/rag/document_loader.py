@@ -28,21 +28,18 @@ def parse_frontmatter(content: str) -> tuple[dict, str]:
 
 
 def build_post_url(relative_path: str, blog_id: str) -> str:
-    """블로그 글의 URL을 생성한다.
+    """블로그 글의 URL을 생성한다. 답변의 "참고 글" 링크가 된다.
 
-    예: go/go에서의-열거형-상수-enums-in-go/index.md
-    → https://blog-v2.advenoh.pe.kr/go에서의-열거형-상수-enums-in-go
+    blog-v2는 주소에 카테고리가 없고 investment는 있다.
+    go/enums-in-go/index.md → https://blog.advenoh.pe.kr/enums-in-go
+    etf/etf-tax-summary/index.md → https://investment.advenoh.pe.kr/etf/etf-tax-summary
     """
-    base_urls = {
-        "blog-v2": "https://blog-v2.advenoh.pe.kr",
-        "investment": "https://investment.advenoh.pe.kr",
-    }
-    base_url = base_urls.get(blog_id, "")
-
-    # contents/go/go에서의-열거형/index.md → go에서의-열거형
-    path = Path(relative_path)
-    slug = path.parent.name
-    return f"{base_url}/{slug}" if slug and slug != "." else base_url
+    post_dir = Path(relative_path).parent
+    if blog_id == "blog-v2":
+        return f"https://blog.advenoh.pe.kr/{post_dir.name}"
+    if blog_id == "investment":
+        return f"https://investment.advenoh.pe.kr/{post_dir.as_posix()}"
+    return f"/{post_dir.name}"
 
 
 def load_blog_documents(contents_dir: str, blog_id: str) -> list[Document]:

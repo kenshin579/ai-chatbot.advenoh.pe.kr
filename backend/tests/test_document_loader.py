@@ -28,11 +28,11 @@ class TestParseFrontmatter:
 class TestBuildPostUrl:
     def test_blog_v2_url(self):
         url = build_post_url("go/go에서의-열거형-상수-enums-in-go/index.md", "blog-v2")
-        assert url == "https://blog-v2.advenoh.pe.kr/go에서의-열거형-상수-enums-in-go"
+        assert url == "https://blog.advenoh.pe.kr/go에서의-열거형-상수-enums-in-go"
 
     def test_investment_url(self):
         url = build_post_url("investing/투자-인사이트/index.md", "investment")
-        assert url == "https://investment.advenoh.pe.kr/투자-인사이트"
+        assert url == "https://investment.advenoh.pe.kr/investing/투자-인사이트"
 
     def test_unknown_blog_id(self):
         url = build_post_url("go/test-post/index.md", "unknown")

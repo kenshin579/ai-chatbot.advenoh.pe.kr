@@ -67,7 +67,7 @@ class TestSplitDocuments:
             "blog_id": "blog-v2",
             "category": "go",
             "tags": ["go", "golang"],
-            "url": "https://blog-v2.advenoh.pe.kr/test-post",
+            "url": "https://blog.advenoh.pe.kr/test-post",
         }
         doc = Document(page_content=content, metadata=metadata)
         chunks = split_documents([doc], chunk_size=200, chunk_overlap=50)

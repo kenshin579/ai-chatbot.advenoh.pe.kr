@@ -29,7 +29,7 @@ const BLOG_OPTIONS = [
 ];
 
 const EXTERNAL_LINKS = [
-  { label: "IT Blog", url: "https://blog-v2.advenoh.pe.kr" },
+  { label: "IT Blog", url: "https://blog.advenoh.pe.kr" },
   { label: "Investment Blog", url: "https://investment.advenoh.pe.kr" },
   { label: "InspireMe", url: "https://inspire-me.advenoh.pe.kr" },
 ];
