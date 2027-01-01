@@ -1,0 +1,21 @@
+name: Action Lint
+
+# .github 가 바뀐 PR 에서 워크플로 파일을 검사하고 결과를 PR 코멘트 하나로 남긴다.
+# 무엇을 검사하는지는 kenshin579/actions 의 README(Action Lint 절)에 있다.
+on:
+  pull_request:
+    paths:
+      - '.github/**'
+
+# 공용 워크플로도 concurrency 를 쓴다. 그룹 이름이 같으면 서로 막으므로 다른 이름을 쓴다.
+concurrency:
+  group: action-lint-caller-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  lint:
+    uses: kenshin579/actions/.github/workflows/action-lint.yml@main
