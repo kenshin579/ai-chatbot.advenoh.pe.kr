@@ -1,8 +1,10 @@
 import asyncio
 import subprocess
+import threading
 import time
 
 import httpx
+import openai
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.documents import Document
@@ -10,6 +12,8 @@ from langchain_core.documents import Document
 from app.api import routes
 from app.api.routes import get_vector_store_manager, verify_index_token
 from app.main import app
+from app.rag.vector_store import VectorStoreManager
+from tests.conftest import CHAT, EMBEDDINGS
 
 
 @pytest.fixture
@@ -100,6 +104,111 @@ class TestIndexDoesNotBlockEventLoop:
         assert elapsed < block / 2
         assert resp.status_code == 200
         assert resp.json()["indexed_chunks"] == 1
+
+
+class TestChatDoesNotBlockEventLoop:
+    """답을 만드는 동안에도 /health 가 응답해야 한다."""
+
+    async def _health_during_chat(self, blog_id, release):
+        """/chat 이 멈춰 있는 동안 /health 를 부른다. (/health 까지 걸린 시간, /chat 응답)을 돌려준다."""
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+            start = time.monotonic()
+            chat = asyncio.create_task(ac.post("/chat", json={"blog_id": blog_id, "question": "질문"}))
+            await asyncio.sleep(0.5)  # 핸들러가 답을 기다리는 데까지 가게 한다
+
+            health = await ac.get("/health")
+            elapsed = time.monotonic() - start
+            assert health.status_code == 200
+            assert not chat.done()
+
+            release()
+            return elapsed, await chat
+
+    @pytest.mark.parametrize("path", [EMBEDDINGS, CHAT])
+    async def test_health_responds_while_model_is_slow(self, model_server, use_settings, path):
+        blog_id, _ = use_settings(llm_base_url=model_server.url)
+        model_server.hang_on = path
+
+        elapsed, resp = await self._health_during_chat(blog_id, model_server.release.set)
+
+        assert elapsed < model_server.HANG_SECONDS / 2
+        assert [r["path"] for r in model_server.requests] == [EMBEDDINGS, CHAT]
+        assert resp.status_code == 200
+
+    async def test_health_responds_while_chroma_is_slow(self, monkeypatch, model_server, use_settings):
+        blog_id, _ = use_settings(llm_base_url=model_server.url)
+        block = 5
+        released = threading.Event()
+        get_store = VectorStoreManager.get_store
+
+        def slow_get_store(self, blog_id):
+            released.wait(block)
+            return get_store(self, blog_id)
+
+        monkeypatch.setattr(VectorStoreManager, "get_store", slow_get_store)
+
+        elapsed, resp = await self._health_during_chat(blog_id, released.set)
+
+        assert elapsed < block / 2
+        assert resp.status_code == 200
+
+
+class TestChatModelFailure:
+    """모델 서버가 답하지 못하면 503 과 안내 문구를 돌려주고 원인을 로그에 남긴다."""
+
+    async def _assert_unavailable(self, caplog, blog_id, cause):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+            resp = await ac.post("/chat", json={"blog_id": blog_id, "question": "질문"})
+
+        assert resp.status_code == 503
+        assert resp.json() == {"detail": "지금은 답할 수 없어요. 잠시 뒤에 다시 물어봐 주세요."}
+        [record] = [r for r in caplog.records if r.name == "app.api.routes"]
+        assert isinstance(record.exc_info[1], cause)
+
+    async def test_connection_failure(self, caplog, model_server, use_settings):
+        blog_id, _ = use_settings(llm_base_url=model_server.url)
+        model_server.close()
+
+        await self._assert_unavailable(caplog, blog_id, openai.APIConnectionError)
+
+    @pytest.mark.parametrize("status", [400, 429, 500])
+    async def test_error_response(self, caplog, model_server, use_settings, status):
+        blog_id, _ = use_settings(llm_base_url=model_server.url)
+        model_server.status = status
+
+        await self._assert_unavailable(caplog, blog_id, openai.APIStatusError)
+
+    @pytest.mark.parametrize("path", [EMBEDDINGS, CHAT])
+    async def test_timeout(self, caplog, model_server, use_settings, path):
+        blog_id, _ = use_settings(llm_base_url=model_server.url, chat_timeout_seconds=0.5)
+        model_server.hang_on = path
+
+        start = time.monotonic()
+        try:
+            await self._assert_unavailable(caplog, blog_id, TimeoutError)
+            assert time.monotonic() - start < model_server.HANG_SECONDS / 2
+        finally:
+            model_server.release.set()
+
+        # 검색에서 시간을 다 썼으면 답 쓰기를 시작하지 않는다.
+        assert len(model_server.requests) == (1 if path == EMBEDDINGS else 2)
+
+    async def test_other_errors_stay_500(self, monkeypatch, model_server, use_settings):
+        """모델 서버와 상관없는 오류까지 안내 문구로 덮지 않는다."""
+        blog_id, _ = use_settings(llm_base_url=model_server.url)
+
+        def fail(_self, _blog_id):
+            raise RuntimeError("chroma down")
+
+        monkeypatch.setattr(VectorStoreManager, "get_store", fail)
+
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+            resp = await ac.post("/chat", json={"blog_id": blog_id, "question": "질문"})
+
+        assert resp.status_code == 500
 
 
 class _RecordingManager:

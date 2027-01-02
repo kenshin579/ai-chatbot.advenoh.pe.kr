@@ -5,7 +5,22 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.retrievers import RetrieverLike
 from langchain_openai import ChatOpenAI
 
+from app.config import LLM_API_KEY_PLACEHOLDER
 from app.prompts.templates import INSPIREME_SYSTEM_PROMPT, INSPIREME_SYSTEM_PROMPT_EN, SYSTEM_PROMPT
+
+
+def _create_llm(model: str, base_url: str, api_key: str) -> ChatOpenAI:
+    if not base_url:
+        return ChatOpenAI(model=model, temperature=0)
+
+    return ChatOpenAI(
+        model=model,
+        temperature=0,
+        base_url=base_url,
+        # 넘기지 않으면 라이브러리가 OPENAI_API_KEY 를 읽어 모델 서버로 보낸다.
+        api_key=api_key or LLM_API_KEY_PLACEHOLDER,
+        reasoning_effort="none",  # 생각하는 과정을 끈다
+    )
 
 
 def create_rag_chain(
@@ -15,17 +30,21 @@ def create_rag_chain(
     retriever: RetrieverLike | None = None,
     blog_id: str | None = None,
     language: str | None = None,
+    base_url: str = "",
+    api_key: str = "",
 ):
     """대화 히스토리를 지원하는 RAG 체인을 생성한다.
 
     Args:
         vector_store: ChromaDB 벡터 저장소
-        model: OpenAI 모델 이름
+        model: LLM 모델 이름
         top_k: 검색 결과 수
         retriever: 커스텀 검색기 (None이면 기본 시맨틱 검색 사용)
         language: 응답 언어 (None이면 한국어 기본)
+        base_url: OpenAI 호환 모델 서버 주소 (비어 있으면 OpenAI 사용)
+        api_key: 모델 서버 토큰 (base_url 이 있을 때만 사용)
     """
-    llm = ChatOpenAI(model=model, temperature=0)
+    llm = _create_llm(model, base_url, api_key)
 
     if retriever is None:
         retriever = vector_store.as_retriever(search_kwargs={"k": top_k})

@@ -40,7 +40,9 @@ def main():
 
     init_logger()
     settings = get_settings()
-    embeddings = create_embeddings(settings.embedding_model)
+    embeddings = create_embeddings(
+        settings.embedding_model, settings.llm_base_url, settings.llm_api_key
+    )
     manager = VectorStoreManager(settings.chroma_host, settings.chroma_port, embeddings)
     store = manager.get_store(args.blog_id)
 
@@ -53,7 +55,13 @@ def main():
     logger.info("평가 시작", extra={"blog_id": args.blog_id, "question_count": len(eval_items)})
 
     # RAG 체인으로 각 질문에 대한 답변 생성
-    chain = create_rag_chain(store, settings.openai_model, settings.top_k)
+    chain = create_rag_chain(
+        store,
+        settings.openai_model,
+        settings.top_k,
+        base_url=settings.llm_base_url,
+        api_key=settings.llm_api_key,
+    )
 
     questions = []
     answers = []

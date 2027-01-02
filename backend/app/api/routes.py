@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import shutil
 import subprocess
@@ -5,6 +6,7 @@ import tempfile
 import time
 import uuid
 
+import openai
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -36,6 +38,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 bearer_scheme = HTTPBearer()
 
+# 프런트가 오류 응답의 detail 을 화면에 그대로 보여 준다.
+CHAT_UNAVAILABLE_MESSAGE = "지금은 답할 수 없어요. 잠시 뒤에 다시 물어봐 주세요."
+
 BLOG_REPOS = {
     "blog-v2": "https://github.com/kenshin579/blog-v2.advenoh.pe.kr.git",
     "investment": "https://github.com/kenshin579/investment.advenoh.pe.kr.git",
@@ -45,7 +50,9 @@ BLOG_REPOS = {
 def get_vector_store_manager(
     settings: Settings = Depends(get_settings),
 ) -> VectorStoreManager:
-    embeddings = create_embeddings(settings.embedding_model)
+    embeddings = create_embeddings(
+        settings.embedding_model, settings.llm_base_url, settings.llm_api_key
+    )
     return VectorStoreManager(settings.chroma_host, settings.chroma_port, embeddings)
 
 
@@ -76,9 +83,6 @@ async def chat(
     start_time = time.time()
     message_id = str(uuid.uuid4())
 
-    store = manager.get_store(request.blog_id)
-    chain = create_rag_chain(store, settings.openai_model, settings.top_k, blog_id=request.blog_id, language=request.language)
-
     # chat_history를 LangChain 메시지 형식으로 변환
     chat_history = []
     if request.chat_history:
@@ -88,10 +92,29 @@ async def chat(
             else:
                 chat_history.append(AIMessage(content=msg.content))
 
-    result = chain.invoke({
-        "input": request.question,
-        "chat_history": chat_history,
-    })
+    try:
+        async with asyncio.timeout(settings.chat_timeout_seconds):
+            # ChromaDB 를 동기로 부른다. 이벤트 루프에서 돌리면 그동안 /health 도 막힌다(#42).
+            store = await run_in_threadpool(manager.get_store, request.blog_id)
+            chain = create_rag_chain(
+                store,
+                settings.openai_model,
+                settings.top_k,
+                blog_id=request.blog_id,
+                language=request.language,
+                base_url=settings.llm_base_url,
+                api_key=settings.llm_api_key,
+            )
+            result = await chain.ainvoke({
+                "input": request.question,
+                "chat_history": chat_history,
+            })
+    except (openai.APIError, TimeoutError) as e:
+        logger.exception("답변 생성 실패", extra={
+            "blog_id": request.blog_id,
+            "question": request.question[:100],
+        })
+        raise HTTPException(status_code=503, detail=CHAT_UNAVAILABLE_MESSAGE) from e
 
     # 소스 문서에서 중복 제거하여 출처 생성
     seen_urls = set()
