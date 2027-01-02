@@ -59,9 +59,12 @@ cp backend/.env.example backend/.env
 
 | 변수 | 설명 | 기본값 |
 |------|------|--------|
-| `OPENAI_API_KEY` | OpenAI API 키 | - |
+| `OPENAI_API_KEY` | OpenAI API 키. `LLM_BASE_URL`을 쓰면 없어도 된다 | - |
 | `OPENAI_MODEL` | LLM 모델 | `gpt-4o-mini` |
-| `EMBEDDING_MODEL` | 임베딩 모델 | `text-embedding-3-small` |
+| `EMBEDDING_MODEL` | 임베딩 모델. 바꾸면 문서를 다시 인덱싱해야 한다 | `text-embedding-3-small` |
+| `LLM_BASE_URL` | OpenAI 호환 모델 서버 주소 (LM Studio 등, 예: `http://localhost:1234/v1`). 비어 있으면 OpenAI를 쓴다 | - |
+| `LLM_API_KEY` | 모델 서버 토큰. 토큰을 확인하지 않는 서버면 비워 둔다 | - |
+| `CHAT_TIMEOUT_SECONDS` | `/chat`이 답을 기다리는 최대 시간(초). 넘으면 503과 안내 문구를 돌려준다 | `50` |
 | `CHROMA_HOST` | ChromaDB 호스트 | `localhost` |
 | `CHROMA_PORT` | ChromaDB 포트 | `8000` |
 

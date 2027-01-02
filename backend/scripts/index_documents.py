@@ -60,7 +60,9 @@ def main():
     logger.info("청크 생성 완료", extra={"count": len(chunks)})
 
     logger.info("[3/4] 벡터 저장소 연결", extra={"host": settings.chroma_host, "port": settings.chroma_port})
-    embeddings = create_embeddings(settings.embedding_model)
+    embeddings = create_embeddings(
+        settings.embedding_model, settings.llm_base_url, settings.llm_api_key
+    )
     manager = VectorStoreManager(settings.chroma_host, settings.chroma_port, embeddings)
 
     logger.info("[4/4] 인덱싱 시작", extra={"blog_id": args.blog_id, "reindex": args.reindex})

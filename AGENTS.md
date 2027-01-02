@@ -52,7 +52,7 @@ make docker-push fe|be|all    # 최신 태그로 이미지만 다시
 ```
 
 - 로컬 실행에는 ChromaDB 서버(`localhost:8000`)를 따로 띄워야 한다. MySQL 은 선택이다. `MYSQL_PASSWORD` 가 비어 있으면 로그·피드백을 저장하지 않는다.
-- 필수 환경변수는 `OPENAI_API_KEY`. 인덱싱에는 `RAG_INDEX_TOKEN`, inspireme 인덱싱에는 `INSPIREME_API_URL`·`INSPIREME_INTERNAL_TOKEN` 이 더 필요하다.
+- 필수 환경변수는 `OPENAI_API_KEY`. OpenAI 호환 모델 서버(LM Studio 등)를 쓰려면 `LLM_BASE_URL`(필요하면 `LLM_API_KEY`)을 넣고 `OPENAI_MODEL`·`EMBEDDING_MODEL` 을 그 서버의 모델 이름으로 바꾼다. 이때는 `OPENAI_API_KEY` 가 없어도 된다(RAG 평가의 채점은 OpenAI 를 쓰므로 여전히 필요하다). 인덱싱에는 `RAG_INDEX_TOKEN`, inspireme 인덱싱에는 `INSPIREME_API_URL`·`INSPIREME_INTERNAL_TOKEN` 이 더 필요하다.
 - PR 을 열면 Actions 가 단위 테스트·타입 검사를 돌려 코멘트로 남긴다.
 - `.github` 가 바뀐 PR 은 Actions 가 워크플로 파일을 검사해 코멘트로 남긴다.
 
